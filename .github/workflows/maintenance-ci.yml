@@ -40,4 +40,5 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: find src -name '*.js' -type f -exec node --check {} \;
+      - run: node --test tests/*.test.js
       - run: npm audit --audit-level=high

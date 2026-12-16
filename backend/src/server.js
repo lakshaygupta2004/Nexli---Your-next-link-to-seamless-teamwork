@@ -15,9 +15,11 @@ app.use(express.json());
 app.use(cors({ origin: ENV.CLIENT_URL, credentials: true }));
 app.use(clerkMiddleware()); // req.auth will be available in the request object
 
-app.get("/debug-sentry", (req, res) => {
-  throw new Error("My first Sentry error!");
-});
+if (ENV.NODE_ENV === "development") {
+  app.get("/debug-sentry", () => {
+    throw new Error("My first Sentry error!");
+  });
+}
 
 app.get("/", (req, res) => {
   res.send("Welcome to Nexli API 🚀");

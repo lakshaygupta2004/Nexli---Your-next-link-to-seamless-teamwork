@@ -1,13 +1,17 @@
 import mongoose from "mongoose";
 import { ENV } from "./env.js";
 
-export const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(ENV.MONGO_URI);
-
-    console.log("MongoDB connected successfully:", conn.connection.host);
-  } catch (error) {
-    console.log("Error connecting to MongoDB:", error);
-    process.exit(1); // Status code 1 indicates an error, 0 indicates success
+let pending;
+export const isDatabaseReady = () => mongoose.connection.readyState === 1;
+export async function connectDB() {
+  if (isDatabaseReady()) return mongoose.connection;
+  if (!ENV.MONGO_URI) throw new Error("MONGO_URI is not configured");
+  if (!pending) {
+    pending = mongoose.connect(ENV.MONGO_URI, {
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
+      bufferCommands: false,
+    }).then(({ connection }) => connection).finally(() => { pending = undefined; });
   }
-};
+  return pending;
+}

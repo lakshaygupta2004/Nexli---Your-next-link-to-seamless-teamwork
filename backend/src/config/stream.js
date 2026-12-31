@@ -1,41 +1,26 @@
 import { StreamChat } from "stream-chat";
-import { ENV } from "../config/env.js";
+import { ENV } from "./env.js";
 
-const streamClient = StreamChat.getInstance(ENV.STREAM_API_KEY, ENV.STREAM_API_SECRET);
-
-export const upsertStreamUser = async (userData) => {
-  try {
-    await streamClient.upsertUser(userData);
-    console.log("Stream user upserted successfully:", userData.name);
-    return userData;
-  } catch (error) {
-    console.log("Error upserting Stream user:", error);
-  }
+let streamClient;
+const getClient = () => {
+  if (!ENV.STREAM_API_KEY || !ENV.STREAM_API_SECRET) throw new Error("Stream is not configured");
+  return streamClient ??= StreamChat.getInstance(ENV.STREAM_API_KEY, ENV.STREAM_API_SECRET);
 };
+export const upsertStreamUser = (data) => getClient().upsertUser(data);
+export async function deleteStreamUser(id) {
+  try { return await getClient().deleteUser(id); }
+  catch (error) { if (error.response?.status !== 404 && error.status !== 404) throw error; }
+}
+export const generateStreamToken = (id) => getClient().createToken(id, Math.floor(Date.now() / 1000) + 3600);
 
-export const deleteStreamUser = async (userId) => {
-  try {
-    await streamClient.deleteUser(userId);
-    console.log("Stream user deleted successfully:", userId);
-  } catch (error) {
-    console.error("Error deleting Stream user:", error);
+export async function addUserToPublicChannels(id) {
+  // Paginate to include channels beyond Stream's default page size.
+  for (let offset = 0; ; offset += 30) {
+    const channels = await getClient().queryChannels({ discoverable: true }, { cid: 1 }, { state: false, watch: false, limit: 30, offset });
+    for (const channel of channels) {
+      // Stream addMembers is idempotent for existing members.
+      await channel.addMembers([id]);
+    }
+    if (channels.length < 30) break;
   }
-};
-
-export const generateStreamToken = (userId) => {
-  try {
-    const userIdString = userId.toString();
-    return streamClient.createToken(userIdString);
-  } catch (error) {
-    console.log("Error generating Stream token:", error);
-    return null;
-  }
-};
-
-export const addUserToPublicChannels = async (newUserId) => {
-  const publicChannels = await streamClient.queryChannels({ discoverable: true });
-
-  for (const channel of publicChannels) {
-    await channel.addMembers([newUserId]);
-  }
-};
+}
